@@ -116,7 +116,7 @@ Three weeks, one milestone each week. Each week ends with a working, tagged buil
 
 ### Week 2: Client and crypto (`v0.2.0`)
 
-- [ ] Word list and code generation
+- [x] Word list and code generation (#8)
 - [ ] SPAKE2 exchange, HKDF, key confirmation, ChaCha20-Poly1305
 - [ ] `SecureBuffer` for the derived key, with tests
 - [ ] `eclip send` and `eclip receive` (clipboard read and write through `pyperclip` for now)
