@@ -139,6 +139,47 @@ async def test_connections_per_ip_are_capped(relay_url: tuple[Relay, str]) -> No
 
 
 @pytest.mark.asyncio
+async def test_trusted_proxy_preserves_connections_per_client_ip(
+    relay_url: tuple[Relay, str],
+) -> None:
+    relay, url = relay_url
+    relay.max_ip_connections = 1
+    relay.trust_proxy = True
+    first_headers = {"X-Forwarded-For": "198.51.100.1, 192.0.2.1"}
+    second_headers = {"X-Forwarded-For": "192.0.2.2"}
+
+    async with (
+        websockets.connect(url, additional_headers=first_headers) as first,
+        websockets.connect(url, additional_headers=second_headers) as second,
+    ):
+        assert "nameplate" in await ask(first, action="claim", version=VERSION)
+        assert "nameplate" in await ask(second, action="claim", version=VERSION)
+
+        async with websockets.connect(url, additional_headers=first_headers) as duplicate:
+            assert json.loads(await duplicate.recv())["error"] == "too-many-connections"
+            await duplicate.wait_closed()
+
+
+@pytest.mark.asyncio
+async def test_forwarded_address_is_ignored_without_trusted_proxy(
+    relay_url: tuple[Relay, str],
+) -> None:
+    relay, url = relay_url
+    relay.max_ip_connections = 1
+
+    async with websockets.connect(
+        url, additional_headers={"X-Forwarded-For": "192.0.2.1"}
+    ) as first:
+        assert "nameplate" in await ask(first, action="claim", version=VERSION)
+
+        async with websockets.connect(
+            url, additional_headers={"X-Forwarded-For": "192.0.2.2"}
+        ) as spoofed:
+            assert json.loads(await spoofed.recv())["error"] == "too-many-connections"
+            await spoofed.wait_closed()
+
+
+@pytest.mark.asyncio
 async def test_large_frame_closes_connection_and_relay_keeps_serving() -> None:
     relay = Relay(max_message=100)
     async with listen(relay, "127.0.0.1", 0) as server:

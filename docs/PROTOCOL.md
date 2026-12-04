@@ -117,7 +117,7 @@ Each limit is a setting of `eclip serve`.
 
 - **Lifetime** (`--ttl`, default 300 seconds): each connection lives at most this long, counted from when it connects. A room ends at the latest when the connection of its sender ends. The relay then sends `expired` and closes the connection. This also closes connections that never claim or join a room.
 - **Rooms** (`--max-rooms`, default 1000): nameplates go from 1 to this number. When all are in use, a `claim` gets `relay-full`.
-- **Connections per IP address** (`--max-ip-connections`, default 20): a new connection over the limit gets `too-many-connections` and is closed. The relay counts the address of the socket. Behind a reverse proxy, all clients have the address of the proxy.
+- **Connections per IP address** (`--max-ip-connections`, default 20): a new connection over the limit gets `too-many-connections` and is closed. The relay counts the address of the socket. Behind a trusted reverse proxy, pass `--trust-proxy` to use the last address in `X-Forwarded-For` instead.
 - **Frame size** (`--max-message`, default 65,536 bytes): a larger frame closes the connection with close code 1009.
 
 ## Close codes
