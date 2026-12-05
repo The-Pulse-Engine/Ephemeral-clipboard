@@ -19,6 +19,9 @@ class Room:
     sender: ServerConnection
     receiver: ServerConnection | None = None
     failed_attempts: int = 0
+    # True between an `attempt-failed` and the next join: only then may the receiver leave
+    # without ending the transfer.
+    retry_open: bool = False
 
 
 async def _error(websocket: ServerConnection, code: Error) -> None:
@@ -72,15 +75,13 @@ class Relay:
                 await _end(websocket, code)
             return
         room = self.rooms.get(nameplate)
-        if (
-            room is not None
-            and websocket is room.receiver
-            and room.failed_attempts < MAX_FAILED_PAKE_ATTEMPTS
-        ):
-            # A receiver that leaves with attempts left does not end the transfer:
+        if room is not None and websocket is room.receiver and room.retry_open:
+            # A receiver that leaves after a failed attempt does not end the transfer:
             # the room and the sender stay, so a new `eclip receive` can join.
             # failed_attempts lives on the room, so the three-guess limit spans
-            # receivers (security requirement 3).
+            # receivers (security requirement 3). A receiver that drops at any other
+            # point still closes the room, so the sender never reports a secret as
+            # sent to nobody.
             room.receiver = None
             return
         await self._close_room(nameplate, code)
@@ -143,6 +144,7 @@ class Relay:
                 return
 
             joined_room.receiver = websocket
+            joined_room.retry_open = False
             self.connections[websocket] = nameplate
             await websocket.send(json.dumps({"type": "joined"}))
             await joined_room.sender.send(json.dumps({"type": "receiver-ready"}))
@@ -194,6 +196,7 @@ class Relay:
                 await self._close_room(member_nameplate, Error.TOO_MANY_ATTEMPTS)
                 return
 
+            room.retry_open = True
             notice = json.dumps(
                 {
                     "type": "attempt-failed",

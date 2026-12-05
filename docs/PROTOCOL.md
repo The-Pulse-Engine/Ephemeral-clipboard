@@ -60,9 +60,9 @@ For the first two attempts, both clients receive `attempt-failed` with the numbe
 
 The receiver stops after one failure: it reports the wrong code and the user runs `eclip receive` again. The receiver does not retry the same wrong code, because one mistyped code would otherwise use up all three attempts.
 
-When the receiver disconnects from a room that still has attempts left, the relay keeps the room and the sender, and the next `join` sends a new `receiver-ready` to the sender. The sender then starts a new SPAKE2 run on the same connection. Failed attempts are counted on the room, so the three-guess limit spans receivers: three failures in total close the room, however many receivers produced them.
+When the receiver disconnects after an `attempt-failed`, and the room still has attempts left, the relay keeps the room and the sender, and the next `join` sends a new `receiver-ready` to the sender. The sender then starts a new SPAKE2 run on the same connection. Failed attempts are counted on the room, so the three-guess limit spans receivers: three failures in total close the room, however many receivers produced them.
 
-A sender disconnect always deletes the room. For the third attempt, both clients receive `too-many-attempts` and the room closes.
+A receiver disconnect at any other point, and a sender disconnect at any point, deletes the room. For the third attempt, both clients receive `too-many-attempts` and the room closes.
 
 ## Relay messages
 
