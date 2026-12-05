@@ -94,8 +94,10 @@ def test_receive_prompts_for_the_code_when_omitted(monkeypatch: pytest.MonkeyPat
     async def fake_receive(code: str, relay_url: str) -> None:
         seen.append((code, relay_url))
 
-    monkeypatch.setattr(cli.getpass, "getpass", fake_getpass)
+    monkeypatch.setattr("getpass.getpass", fake_getpass)
     monkeypatch.setattr(cli, "receive_clipboard", fake_receive)
+    # Keep the default-relay assertion stable when the caller has ECLIP_RELAY set.
+    monkeypatch.delenv("ECLIP_RELAY", raising=False)
 
     cli.main(["receive"])
 
@@ -114,7 +116,7 @@ def test_receive_still_accepts_the_code_argument(monkeypatch: pytest.MonkeyPatch
     async def fake_receive(code: str, relay_url: str) -> None:
         seen.append((code, relay_url))
 
-    monkeypatch.setattr(cli.getpass, "getpass", fail_prompt)
+    monkeypatch.setattr("getpass.getpass", fail_prompt)
     monkeypatch.setattr(cli, "receive_clipboard", fake_receive)
 
     cli.main(["receive", "7-guitar-orbit", "--relay", "wss://relay.example"])
@@ -125,9 +127,23 @@ def test_receive_still_accepts_the_code_argument(monkeypatch: pytest.MonkeyPatch
 def test_receive_rejects_an_invalid_code_from_the_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     import eclip.cli as cli
 
-    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": "not-a-code")
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": "not-a-code")
 
     with pytest.raises(SystemExit, match="Invalid pairing code"):
+        cli.main(["receive"])
+
+
+def test_receive_reports_a_clean_error_when_the_prompt_is_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import eclip.cli as cli
+
+    def eof(prompt: str = "") -> str:
+        raise EOFError
+
+    monkeypatch.setattr("getpass.getpass", eof)
+
+    with pytest.raises(SystemExit, match="No pairing code given"):
         cli.main(["receive"])
 
 

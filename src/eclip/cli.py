@@ -93,7 +93,12 @@ def _resolve_code(code: str | None) -> str:
     """
     if code is not None:
         return code
-    return getpass.getpass("Pairing code: ")
+    try:
+        return getpass.getpass("Pairing code: ")
+    except EOFError:
+        # Ctrl+D or a closed stdin at the prompt: fail like every other CLI
+        # error instead of letting a traceback escape.
+        raise ClientError("No pairing code given.") from None
 
 
 def main(argv: Sequence[str] | None = None) -> None:
