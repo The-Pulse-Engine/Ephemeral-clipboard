@@ -67,10 +67,23 @@ class Relay:
 
     async def close(self, websocket: ServerConnection, code: Error | None = None) -> None:
         nameplate = self.connections.pop(websocket, None)
-        if nameplate is not None:
-            await self._close_room(nameplate, code)
-        elif code is not None:
-            await _end(websocket, code)
+        if nameplate is None:
+            if code is not None:
+                await _end(websocket, code)
+            return
+        room = self.rooms.get(nameplate)
+        if (
+            room is not None
+            and websocket is room.receiver
+            and room.failed_attempts < MAX_FAILED_PAKE_ATTEMPTS
+        ):
+            # A receiver that leaves with attempts left does not end the transfer:
+            # the room and the sender stay, so a new `eclip receive` can join.
+            # failed_attempts lives on the room, so the three-guess limit spans
+            # receivers (security requirement 3).
+            room.receiver = None
+            return
+        await self._close_room(nameplate, code)
 
     async def handler(self, websocket: ServerConnection) -> None:
         # shortcut: counts the socket address, so behind a reverse proxy every client
