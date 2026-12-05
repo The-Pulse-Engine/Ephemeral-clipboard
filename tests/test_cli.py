@@ -50,6 +50,7 @@ def test_serve_limits_must_be_above_zero() -> None:
     args = build_parser().parse_args(["serve", "--ttl", "0.5", "--max-rooms", "3"])
     assert (args.ttl, args.max_rooms, args.port) == (0.5, 3, 8765)
 
+
 def test_relay_defaults_to_the_builtin_relay_without_the_variable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -61,9 +62,7 @@ def test_relay_defaults_to_the_builtin_relay_without_the_variable(
 def test_relay_reads_the_eclip_relay_variable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ECLIP_RELAY", "wss://relay.example")
     assert build_parser().parse_args(["send"]).relay == "wss://relay.example"
-    assert (
-        build_parser().parse_args(["receive", "7-guitar-orbit"]).relay == "wss://relay.example"
-    )
+    assert build_parser().parse_args(["receive", "7-guitar-orbit"]).relay == "wss://relay.example"
 
 
 def test_relay_flag_overrides_the_variable(monkeypatch: pytest.MonkeyPatch) -> None:
