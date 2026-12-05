@@ -104,6 +104,50 @@ eclip send          # uses the variable
 eclip send --relay wss://other-relay.example   # the flag still wins
 ```
 
+## Run your own relay
+
+You need a public domain whose DNS points to the server, with inbound TCP ports 80 and 443
+open. Caddy uses the domain to obtain and renew a TLS certificate automatically.
+
+From the repository root, build the relay image and create a private Docker network:
+
+```sh
+docker build -f deploy/Dockerfile -t eclip-relay .
+docker network create eclip
+docker run -d \
+  --name eclip-relay \
+  --network eclip \
+  --restart unless-stopped \
+  eclip-relay serve --trust-proxy
+```
+
+The relay container publishes no host port and mounts no volume. It keeps rooms in memory,
+and only Caddy can reach it over the private Docker network.
+
+Start Caddy after replacing the example domain with your own:
+
+```sh
+docker run -d \
+  --name eclip-caddy \
+  --network eclip \
+  --restart unless-stopped \
+  -p 80:80 \
+  -p 443:443 \
+  -p 443:443/udp \
+  -e ECLIP_DOMAIN=relay.example.com \
+  -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  -v eclip-caddy-data:/data \
+  -v eclip-caddy-config:/config \
+  caddy:2
+```
+
+Caddy terminates TLS and forwards WebSocket connections to the relay, so clients connect to
+`wss://relay.example.com`. The two named volumes belong to Caddy and hold its certificates and
+configuration; the relay itself still has no persistent storage. The image leaves `--trust-proxy`
+off by default; the command above enables it because only Caddy can reach the relay. Do not publish
+port 8765 directly while that option is enabled, because it accepts client addresses only from a
+trusted reverse proxy.
+
 ## Compared with magic-wormhole
 
 [magic-wormhole](https://github.com/magic-wormhole/magic-wormhole) uses the same SPAKE2 idea and is the main inspiration. Ephemeral Clipboard is smaller and has a different focus:

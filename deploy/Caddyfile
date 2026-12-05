@@ -1,0 +1,3 @@
+{$ECLIP_DOMAIN} {
+	reverse_proxy eclip-relay:8765
+}

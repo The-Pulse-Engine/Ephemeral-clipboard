@@ -42,14 +42,34 @@ class Relay:
         max_rooms: int = 1000,
         max_ip_connections: int = 20,
         max_message: int = protocol.MAX_MESSAGE,
+        *,
+        trust_proxy: bool = False,
     ) -> None:
         self.ttl = ttl
         self.max_rooms = max_rooms
         self.max_ip_connections = max_ip_connections
         self.max_message = max_message
+        self.trust_proxy = trust_proxy
         self.rooms: dict[str, Room] = {}
         self.connections: dict[ServerConnection, str] = {}
         self.ip_connections: Counter[str] = Counter()
+
+    def _client_ip(self, websocket: ServerConnection) -> str:
+        socket_ip = str(websocket.remote_address[0])
+        if not self.trust_proxy:
+            return socket_ip
+
+        request = websocket.request
+        if request is None:
+            return socket_ip
+
+        forwarded_for = request.headers.get_all("X-Forwarded-For")
+        if not forwarded_for:
+            return socket_ip
+
+        # A trusted proxy appends the address it observed, so use the last entry
+        # instead of any client-supplied entries that precede it.
+        return forwarded_for[-1].rsplit(",", 1)[-1].strip() or socket_ip
 
     def _claim_nameplate(self) -> str | None:
         # Nameplates are 1..max_rooms, so a full nameplate space is the room cap.
@@ -87,9 +107,7 @@ class Relay:
         await self._close_room(nameplate, code)
 
     async def handler(self, websocket: ServerConnection) -> None:
-        # shortcut: counts the socket address, so behind a reverse proxy every client
-        # shares one IP; read X-Forwarded-For from a trusted proxy when #19 lands.
-        ip = str(websocket.remote_address[0])
+        ip = self._client_ip(websocket)
         if self.ip_connections[ip] >= self.max_ip_connections:
             with contextlib.suppress(websockets.ConnectionClosed):
                 await _error(websocket, Error.TOO_MANY_CONNECTIONS)

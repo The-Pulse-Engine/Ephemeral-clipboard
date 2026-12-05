@@ -49,6 +49,13 @@ def test_serve_limits_must_be_above_zero() -> None:
             build_parser().parse_args(["serve", "--port", port])
     args = build_parser().parse_args(["serve", "--ttl", "0.5", "--max-rooms", "3"])
     assert (args.ttl, args.max_rooms, args.port) == (0.5, 3, 8765)
+    assert args.trust_proxy is False
+
+
+def test_serve_can_trust_a_reverse_proxy() -> None:
+    args = build_parser().parse_args(["serve", "--trust-proxy"])
+
+    assert args.trust_proxy is True
 
 
 def test_relay_defaults_to_the_builtin_relay_without_the_variable(
