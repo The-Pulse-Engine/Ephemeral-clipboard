@@ -26,6 +26,16 @@ def test_user_facing_module_source_is_ascii(module: str) -> None:
     assert offenders == [], f"{module} contains non-ASCII characters: {offenders}"
 
 
+@pytest.mark.parametrize("doc", ["README.md", "docs/project-plan.md"])
+def test_docs_quote_the_ascii_countdown(doc: str) -> None:
+    """Docs must quote the line the program actually prints (#47 review)."""
+    text = (Path(__file__).parent.parent / doc).read_text(encoding="utf-8")
+    assert "Waiting for receiver" in text, doc
+    for line in text.splitlines():
+        if "Waiting for receiver" in line:
+            line.encode("ascii")  # the quoted line must be printable on any code page
+
+
 def test_waiting_line_literal_is_ascii() -> None:
     """Read the real countdown literal out of the source rather than rebuilding it."""
     source = (Path(__file__).parent.parent / "src" / "eclip" / "client.py").read_text(
