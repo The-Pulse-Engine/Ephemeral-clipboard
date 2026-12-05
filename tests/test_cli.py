@@ -30,6 +30,14 @@ def test_send_and_receive_accept_relay_url() -> None:
     assert args.relay == "wss://relay.example"
 
 
+def test_stdio_flags_are_opt_in() -> None:
+    parser = build_parser()
+    assert not parser.parse_args(["send"]).stdin
+    assert parser.parse_args(["send", "--stdin"]).stdin
+    assert not parser.parse_args(["receive", "7-guitar-orbit"]).stdout
+    assert parser.parse_args(["receive", "--stdout", "7-guitar-orbit"]).stdout
+
+
 def test_invalid_receive_code_prints_a_safe_error() -> None:
     from eclip.cli import main
 

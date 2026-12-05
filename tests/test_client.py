@@ -1,5 +1,7 @@
 import asyncio
+import sys
 from collections.abc import AsyncIterator
+from io import BytesIO
 
 import pyperclip
 import pytest
@@ -58,6 +60,75 @@ async def test_send_and_receive_round_trip_through_local_relay(
     assert relay.rooms == {}
     output = capsys.readouterr()
     assert secret not in output.out + output.err
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        pytest.param(b"", "Standard input is empty", id="empty"),
+        pytest.param(b"\xff", "not valid UTF-8", id="invalid-utf8"),
+        pytest.param(b"x" * (_max_secret_bytes() + 1), "Standard input is too large", id="size"),
+    ],
+)
+async def test_rejects_invalid_stdin_before_connecting(
+    data: bytes, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unexpected_connect(*args: object, **kwargs: object) -> None:
+        pytest.fail("invalid input must be rejected before connecting to the relay")
+
+    monkeypatch.setattr("eclip.client.websockets.connect", unexpected_connect)
+    with pytest.raises(ClientError, match=message):
+        await send_clipboard(source=BytesIO(data))
+
+
+@pytest.mark.asyncio
+async def test_stdio_round_trip_through_local_relay(local_relay: tuple[Relay, str]) -> None:
+    _, url = local_relay
+    secret = "piped café\r\n".encode()
+    command = [sys.executable, "-u", "-m", "eclip.cli"]
+    sender = await asyncio.create_subprocess_exec(
+        *command,
+        "send",
+        "--stdin",
+        "--relay",
+        url,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+    )
+    try:
+        assert sender.stdin is not None and sender.stdout is not None
+        sender.stdin.write(secret)
+        await sender.stdin.drain()
+        sender.stdin.close()
+        line = await asyncio.wait_for(sender.stdout.readline(), timeout=10)
+        assert line.startswith(b"Code: ")
+        code = line.removeprefix(b"Code: ").strip().decode()
+        receiver = await asyncio.create_subprocess_exec(
+            *command,
+            "receive",
+            "--stdout",
+            code,
+            "--relay",
+            url,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            output, errors = await asyncio.wait_for(receiver.communicate(), timeout=10)
+            assert receiver.returncode == 0, errors
+            assert output == secret
+            assert errors == b""
+        finally:
+            if receiver.returncode is None:
+                receiver.kill()
+                await receiver.wait()
+        assert await asyncio.wait_for(sender.wait(), timeout=10) == 0
+        assert secret not in await sender.stdout.read()
+    finally:
+        if sender.returncode is None:
+            sender.kill()
+            await sender.wait()
 
 
 @pytest.mark.asyncio

@@ -8,7 +8,7 @@ import binascii
 import json
 import math
 import sys
-from typing import Any, NoReturn
+from typing import Any, BinaryIO, NoReturn
 from urllib.parse import urlparse
 
 import pyperclip
@@ -187,17 +187,36 @@ def _format_kb(size: int) -> str:
     return f"{size / 1024:.1f}".removesuffix(".0") + " KB"
 
 
-async def send_clipboard(relay_url: str = DEFAULT_RELAY_URL) -> None:
-    """Send the current clipboard text to one receiver."""
-    try:
-        plaintext = pyperclip.paste()
-    except pyperclip.PyperclipException:
-        raise ClientError("Could not read the clipboard.") from None
-    if not plaintext:
-        raise ClientError("The clipboard is empty.")
+async def send_clipboard(
+    relay_url: str = DEFAULT_RELAY_URL, *, source: BinaryIO | None = None
+) -> None:
+    """Send UTF-8 text from the clipboard or an explicit input stream."""
+    max_secret_bytes = _max_secret_bytes()
+    if source is None:
+        try:
+            plaintext = pyperclip.paste()
+        except pyperclip.PyperclipException:
+            raise ClientError("Could not read the clipboard.") from None
+        if not plaintext:
+            raise ClientError("The clipboard is empty.")
+    else:
+        try:
+            data = source.read(max_secret_bytes + 1)
+        except OSError:
+            raise ClientError("Could not read standard input.") from None
+        if not data:
+            raise ClientError("Standard input is empty.")
+        if len(data) > max_secret_bytes:
+            raise ClientError(
+                f"Standard input is too large; eclip can send at most "
+                f"{_format_kb(max_secret_bytes)}."
+            )
+        try:
+            plaintext = data.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ClientError("Standard input is not valid UTF-8 text.") from None
 
     plaintext_bytes = plaintext.encode("utf-8")
-    max_secret_bytes = _max_secret_bytes()
     if len(plaintext_bytes) > max_secret_bytes:
         raise ClientError(
             f"The clipboard holds {_format_kb(len(plaintext_bytes))}, but eclip can send "
@@ -258,8 +277,10 @@ async def send_clipboard(relay_url: str = DEFAULT_RELAY_URL) -> None:
         raise ClientError("Could not complete the relay connection.") from None
 
 
-async def receive_clipboard(code: str, relay_url: str = DEFAULT_RELAY_URL) -> None:
-    """Receive one encrypted clipboard value and copy it locally."""
+async def receive_clipboard(
+    code: str, relay_url: str = DEFAULT_RELAY_URL, *, output: BinaryIO | None = None
+) -> None:
+    """Copy one received value to the clipboard or write it to an explicit stream."""
     try:
         nameplate, _, _ = parse_code(code)
     except ValueError:
@@ -327,6 +348,13 @@ async def receive_clipboard(code: str, relay_url: str = DEFAULT_RELAY_URL) -> No
                             "The received payload was not valid clipboard text."
                         ) from None
 
+                    if output is not None:
+                        try:
+                            output.write(plaintext_bytes)
+                            output.flush()
+                        except OSError:
+                            raise ClientError("Could not write to standard output.") from None
+                        return
                     try:
                         pyperclip.copy(plaintext)
                     except pyperclip.PyperclipException:
