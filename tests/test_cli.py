@@ -79,3 +79,59 @@ def test_relay_help_mentions_the_variable(capsys: pytest.CaptureFixture[str]) ->
         with pytest.raises(SystemExit):
             build_parser().parse_args(argv)
         assert "ECLIP_RELAY" in capsys.readouterr().out
+
+
+def test_receive_prompts_for_the_code_when_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
+    import eclip.cli as cli
+
+    prompted: list[str] = []
+    seen: list[tuple[str, str]] = []
+
+    def fake_getpass(prompt: str = "") -> str:
+        prompted.append(prompt)
+        return "7-guitar-orbit"
+
+    async def fake_receive(code: str, relay_url: str) -> None:
+        seen.append((code, relay_url))
+
+    monkeypatch.setattr(cli.getpass, "getpass", fake_getpass)
+    monkeypatch.setattr(cli, "receive_clipboard", fake_receive)
+
+    cli.main(["receive"])
+
+    assert prompted == ["Pairing code: "]
+    assert seen == [("7-guitar-orbit", DEFAULT_RELAY_URL)]
+
+
+def test_receive_still_accepts_the_code_argument(monkeypatch: pytest.MonkeyPatch) -> None:
+    import eclip.cli as cli
+
+    def fail_prompt(prompt: str = "") -> str:
+        raise AssertionError("getpass must not be called when the code is an argument")
+
+    seen: list[tuple[str, str]] = []
+
+    async def fake_receive(code: str, relay_url: str) -> None:
+        seen.append((code, relay_url))
+
+    monkeypatch.setattr(cli.getpass, "getpass", fail_prompt)
+    monkeypatch.setattr(cli, "receive_clipboard", fake_receive)
+
+    cli.main(["receive", "7-guitar-orbit", "--relay", "wss://relay.example"])
+
+    assert seen == [("7-guitar-orbit", "wss://relay.example")]
+
+
+def test_receive_rejects_an_invalid_code_from_the_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    import eclip.cli as cli
+
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": "not-a-code")
+
+    with pytest.raises(SystemExit, match="Invalid pairing code"):
+        cli.main(["receive"])
+
+
+def test_receive_help_mentions_the_prompt(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["receive", "--help"])
+    assert "prompt" in capsys.readouterr().out
