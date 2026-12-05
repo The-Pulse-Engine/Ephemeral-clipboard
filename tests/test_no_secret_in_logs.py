@@ -13,6 +13,7 @@ import pytest
 import pytest_asyncio
 
 from eclip.client import receive_clipboard, send_clipboard
+from eclip.crypto import encrypt
 from eclip.relay import Relay, listen
 
 SECRET = "correct horse battery staple"
@@ -58,6 +59,13 @@ async def test_a_full_transfer_leaks_no_secret_key_or_code(
         lambda nameplate: f"{nameplate}-guitar-orbit",
     )
 
+    keys: list[bytes] = []
+
+    def record_key(key: bytes, plaintext: bytes, nameplate: str) -> bytes:
+        keys.append(key)
+        return encrypt(key, plaintext, nameplate)
+
+    monkeypatch.setattr("eclip.client.encrypt", record_key)
     caplog.set_level(logging.DEBUG)
 
     sender = asyncio.create_task(send_clipboard(url))
@@ -74,12 +82,17 @@ async def test_a_full_transfer_leaks_no_secret_key_or_code(
     # The payload must never appear: not in stdout, stderr, or any log record.
     assert SECRET not in text
     # Nor any fragment long enough to reconstruct it.
-    for start in range(0, len(SECRET) - 8):
+    for start in range(len(SECRET) - 7):
         assert SECRET[start : start + 8] not in text, SECRET[start : start + 8]
 
-    # The pairing code is shown to the user on purpose so it can be shared, but
-    # it must not reach a log record. Requirement 12 says "never log or print
-    # ... codes"; see the PR for that wording question.
+    # The payload key must never appear, in any common text form.
+    assert keys
+    for key in keys:
+        for form in (key.hex(), repr(key), key.decode("latin-1")):
+            assert form not in text
+
+    # The pairing code is shown to the user on purpose, once, as the sender's
+    # `Code:` line, but it must never reach a log record (requirement 12).
     log_only = "\n".join(
         f"{record.name} {record.levelname} {record.getMessage()}" for record in caplog.records
     )
