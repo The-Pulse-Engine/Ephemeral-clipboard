@@ -4,9 +4,11 @@ import json
 import secrets
 from collections import Counter
 from dataclasses import dataclass
+from http import HTTPStatus
 
 import websockets
 from websockets.asyncio.server import Server, ServerConnection
+from websockets.http11 import Request, Response
 
 from . import protocol
 from .protocol import Error
@@ -229,9 +231,27 @@ class Relay:
         await _error(websocket, Error.UNKNOWN_ACTION)
 
 
+HEALTH_PATH = "/healthz"
+
+
+async def _process_request(connection: ServerConnection, request: Request) -> Response | None:
+    """Answer `GET /healthz` with 200; leave every other request to websockets.
+
+    A relay in Docker needs a way to say it is alive so Docker, Caddy or an
+    uptime check can restart it when it hangs. Returning None for anything else
+    keeps the WebSocket upgrade path exactly as it was: the health endpoint is a
+    plain HTTP request that never reaches `handler`.
+    """
+    if request.path == HEALTH_PATH and request.method == "GET":
+        return connection.respond(HTTPStatus.OK, "ok\n")
+    return None
+
+
 def listen(relay: Relay, host: str, port: int) -> Server:
     # max_size makes websockets refuse big frames before it buffers them (close code 1009).
-    return websockets.serve(relay.handler, host, port, max_size=relay.max_message)
+    return websockets.serve(
+        relay.handler, host, port, max_size=relay.max_message, process_request=_process_request
+    )
 
 
 async def serve(host: str = "0.0.0.0", port: int = 8765, relay: Relay | None = None) -> None:
