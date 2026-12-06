@@ -1,8 +1,8 @@
 """Property-based checks: the round trip and the parser under random input.
 
 Hand-written cases cover the shapes someone thought of; these look for the ones
-nobody did. Any counterexample found here is a real input, so it is quoted in
-the failure message rather than shrunk away.
+nobody did. Hypothesis shrinks any failing input to a small example and
+prints it in the failure message.
 """
 
 import json
@@ -80,7 +80,7 @@ def test_parse_never_raises_on_json_shapes(document: dict[str, object]) -> None:
     assert isinstance(result, dict) or isinstance(result, Error)
 
 
-@given(st.text(min_size=1, max_size=2000).filter(lambda s: s != ""))
+@given(st.text(min_size=1, max_size=2000))
 @settings(max_examples=200, deadline=None)
 def test_parse_never_raises_on_malformed_json(raw: str) -> None:
     broken = raw[: len(raw) // 2] + "{" + raw[len(raw) // 2 :]
@@ -96,13 +96,14 @@ def test_a_valid_claim_round_trips_through_the_parser() -> None:
     assert message["action"] == "claim"
 
 
-@pytest.mark.parametrize("size", [0, 1, 1024, MAX_MESSAGE - 40, MAX_MESSAGE])
+# 28 bytes of envelope: a 12-byte nonce and a 16-byte tag.
+@pytest.mark.parametrize("size", [0, 1, 1024, MAX_MESSAGE - 28, MAX_MESSAGE])
 def test_round_trip_at_the_size_boundaries(size: int) -> None:
     """Hypothesis rarely lands on the exact limit, so pin it by hand.
 
     `MAX_MESSAGE` is the frame budget including the envelope, which is why the
-    near-limit case subtracts the nonce and tag length rather than using the
-    full 64 KB of plaintext.
+    near-limit case subtracts the nonce and tag, so the whole envelope fits in
+    one frame.
     """
     key = bytes(32)
     payload = b"x" * size
