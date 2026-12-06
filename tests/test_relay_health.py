@@ -40,18 +40,29 @@ async def test_healthz_does_not_disturb_a_websocket_client(
     relay_url: tuple[Relay, str, str],
 ) -> None:
     """The hook only answers /healthz; the upgrade path must be untouched."""
-    relay, ws_url, http_url = relay_url
+    _relay, ws_url, http_url = relay_url
     async with websockets.connect(ws_url) as sender:
         await sender.send(json.dumps({"action": "claim", "version": VERSION}))
+        # Read the reply and take the nameplate from it. Asserting on
+        # `relay.rooms` here raced the relay storing the room, and a `join`
+        # without a nameplate answers `room-not-found` - an error, which a
+        # looser assertion like `"type" in reply` would have accepted.
+        claimed = json.loads(await asyncio.wait_for(sender.recv(), timeout=5))
+        assert claimed["type"] == "claimed", claimed
+        nameplate = claimed["nameplate"]
+
         # a health probe between the WebSocket messages changes nothing
         status, _body = await asyncio.to_thread(_get, f"{http_url}/healthz")
         assert status == 200
-        assert relay.rooms, "the sender did not claim a room"
-        # the room is still usable: a receiver joins and gets its own reply
+
+        # the room is still usable: a receiver joins with that nameplate and is
+        # actually joined, not merely answered with something
         async with websockets.connect(ws_url) as receiver:
-            await receiver.send(json.dumps({"action": "join", "version": VERSION}))
-            reply = await asyncio.wait_for(receiver.recv(), timeout=5)
-            assert "type" in reply
+            await receiver.send(
+                json.dumps({"action": "join", "version": VERSION, "nameplate": nameplate})
+            )
+            reply = json.loads(await asyncio.wait_for(receiver.recv(), timeout=5))
+            assert reply["type"] == "joined", reply
 
 
 @pytest.mark.asyncio
