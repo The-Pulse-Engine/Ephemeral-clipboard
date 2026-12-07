@@ -132,6 +132,10 @@ docker run -d \
 The relay container publishes no host port and mounts no volume. It keeps rooms in memory,
 and only Caddy can reach it over the private Docker network.
 
+The image has a health check that calls `GET /healthz` on the relay every 30 seconds. After
+the relay starts, `docker ps` shows the container as `(healthy)`. An uptime monitor can call
+`GET https://relay.example.com/healthz` through Caddy, and the relay answers `ok`.
+
 Start Caddy after replacing the example domain with your own:
 
 ```sh

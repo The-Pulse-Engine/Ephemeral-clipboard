@@ -71,5 +71,7 @@ async def test_other_paths_are_not_answered_by_the_health_hook(
 ) -> None:
     """A plain HTTP GET on another path must not claim to be healthy."""
     _relay, _ws_url, http_url = relay_url
-    with pytest.raises(urllib.error.HTTPError):
+    with pytest.raises(urllib.error.HTTPError) as caught:
         await asyncio.to_thread(_get, f"{http_url}/not-healthz")
+    # 426 means websockets itself refused the request, so the hook passed it through.
+    assert caught.value.code == 426

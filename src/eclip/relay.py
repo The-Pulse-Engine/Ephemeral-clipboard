@@ -237,12 +237,14 @@ HEALTH_PATH = "/healthz"
 async def _process_request(connection: ServerConnection, request: Request) -> Response | None:
     """Answer `GET /healthz` with 200; leave every other request to websockets.
 
-    A relay in Docker needs a way to say it is alive so Docker, Caddy or an
-    uptime check can restart it when it hangs. Returning None for anything else
+    A relay in Docker needs a way to say it is alive, so Docker can mark a hung
+    relay unhealthy and an uptime check can notice it. Returning None for anything else
     keeps the WebSocket upgrade path exactly as it was: the health endpoint is a
     plain HTTP request that never reaches `handler`.
     """
-    if request.path == HEALTH_PATH and request.method == "GET":
+    # No method check: Request.method only exists from websockets 17, and older
+    # versions refuse anything but GET before this hook runs.
+    if request.path == HEALTH_PATH:
         return connection.respond(HTTPStatus.OK, "ok\n")
     return None
 
