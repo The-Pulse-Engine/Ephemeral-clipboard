@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   package:
-    name: Build wheel and install with pipx (${{ matrix.os }})
+    name: Build and smoke-test packages (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,14 +26,22 @@ jobs:
           python-version: "3.11"
 
       # The runner context is not allowed in job-level env, so the pipx folders are set here.
-      - name: Build the wheel, install it with pipx and run it
+      - name: Build wheel and install it with pipx
         shell: bash
         run: |
           export PIPX_HOME="$RUNNER_TEMP/pipx-home" PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
-          python -m pip install build pipx
+          python -m pip install build pipx pyinstaller .
           python -m build --wheel
           python -m pipx install dist/*.whl
           "$PIPX_BIN_DIR/eclip" --version
+
+      - name: Build PyInstaller executable
+        run: pyinstaller --onefile --paths src --name eclip-smoke packaging/entrypoint.py
+
+      - name: Run PyInstaller executable
+        shell: bash
+        run: |
+          python -c 'import eclip, subprocess, sys; from pathlib import Path; binary = Path("dist/eclip-smoke.exe" if sys.platform == "win32" else "dist/eclip-smoke"); result = subprocess.run([str(binary), "--version"], capture_output=True, check=True, text=True); assert result.stdout.strip() == f"eclip {eclip.__version__}", result.stdout'
 
   test:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}
