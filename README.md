@@ -22,7 +22,7 @@
 
 ---
 
-> **Status:** In development. The end-to-end flow, native clipboard support, and 30-second auto-clear are available. PyPI publication and release binaries are still in progress. See [`docs/project-plan.md`](docs/project-plan.md).
+> **Status:** In development. The end-to-end flow, native clipboard support, and 30-second auto-clear are available. PyPI publication and release binaries are still in progress. See the [changelog](CHANGELOG.md) and [`docs/project-plan.md`](docs/project-plan.md).
 
 ## Why
 
