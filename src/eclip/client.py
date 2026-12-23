@@ -32,8 +32,12 @@ _LOCAL_RELAY_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 def warn_if_insecure_relay(relay_url: str) -> None:
     """Warn on stderr when connecting to a non-local relay over unencrypted ws://."""
-    parsed = urlparse(relay_url)
-    host = (parsed.hostname or "").lower()
+    try:
+        parsed = urlparse(relay_url)
+        host = (parsed.hostname or "").lower()
+        _ = parsed.port  # raises ValueError for a bad port
+    except ValueError:
+        raise ClientError("The relay URL is not valid.") from None
     if parsed.scheme == "ws" and host not in _LOCAL_RELAY_HOSTS:
         print(
             f"Warning: relay URL '{relay_url}' uses unencrypted ws:// instead of wss://.",
@@ -62,7 +66,7 @@ def _relay_error(message: dict[str, Any]) -> NoReturn:
     if isinstance(code, str) and code in messages:
         raise ClientError(messages[code])
     if isinstance(code, str):
-        raise ClientError(f"Relay error: {code}.")
+        raise ClientError(f"Relay error: {code!r}.")  # repr: no terminal escapes
     raise ClientError("The relay returned an invalid error response.")
 
 
@@ -74,7 +78,7 @@ async def _receive_response(websocket: ClientConnection) -> dict[str, Any]:
 
     try:
         message = json.loads(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+    except (ValueError, RecursionError):  # ValueError covers bad UTF-8 and huge ints
         raise ClientError("The relay returned an invalid response.") from None
     if not isinstance(message, dict):
         raise ClientError("The relay returned an invalid response.")
@@ -221,8 +225,8 @@ async def send_clipboard(
     if source is None:
         try:
             plaintext = clipboard.read_text()
-        except ClipboardError:
-            raise ClientError("Could not read the clipboard.") from None
+        except ClipboardError as error:
+            raise ClientError(f"Could not read the clipboard. {error}") from None
         if not plaintext:
             raise ClientError("The clipboard is empty.")
     else:
@@ -312,6 +316,12 @@ async def receive_clipboard(
         nameplate, _, _ = parse_code(code)
     except ValueError:
         raise ClientError("Invalid pairing code.") from None
+    if output is None:
+        # Check before the relay hands over the secret: it can be read only once.
+        try:
+            clipboard.check_available()
+        except ClipboardError as error:
+            raise ClientError(f"Cannot use the clipboard. {error}") from None
 
     warn_if_insecure_relay(relay_url)
     try:
@@ -384,9 +394,9 @@ async def receive_clipboard(
                         return
                     try:
                         clipboard.write_text(plaintext)
-                    except ClipboardError:
+                    except ClipboardError as error:
                         raise ClientError(
-                            "Could not write the received value to the clipboard."
+                            f"Could not write the received value to the clipboard. {error}"
                         ) from None
                     print(
                         f"Received. Copied to the clipboard; it will be cleared in "

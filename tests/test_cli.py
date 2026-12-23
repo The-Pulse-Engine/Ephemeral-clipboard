@@ -1,3 +1,4 @@
+import socket
 import subprocess
 import sys
 
@@ -184,3 +185,20 @@ def test_receive_help_mentions_the_prompt(capsys: pytest.CaptureFixture[str]) ->
     with pytest.raises(SystemExit):
         build_parser().parse_args(["receive", "--help"])
     assert "prompt" in capsys.readouterr().out
+
+
+def test_serve_on_a_busy_port_prints_one_line() -> None:
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = str(busy.getsockname()[1])
+        result = subprocess.run(
+            [sys.executable, "-m", "eclip.cli", "serve", "--host", "127.0.0.1", "--port", port],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    assert result.returncode == 1
+    assert result.stderr.startswith(f"eclip: cannot listen on 127.0.0.1:{port}")
+    assert "Traceback" not in result.stderr

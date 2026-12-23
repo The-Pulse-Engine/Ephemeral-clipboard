@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import struct
+import time
 from ctypes import wintypes
 from typing import Any
 
@@ -52,8 +53,12 @@ def _apis() -> tuple[Any, Any]:
 
 
 def _open_clipboard(user32: Any) -> None:
-    if not user32.OpenClipboard(None):
-        raise ClipboardError("Could not open the Windows clipboard.")
+    # Only one program can hold the clipboard, and others often hold it for a moment.
+    for _ in range(20):
+        if user32.OpenClipboard(None):
+            return
+        time.sleep(0.05)
+    raise ClipboardError("Another program is using the Windows clipboard.")
 
 
 def _set_data(user32: Any, kernel32: Any, clipboard_format: int, data: bytes) -> bool:

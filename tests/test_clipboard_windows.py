@@ -115,3 +115,28 @@ def test_write_failure_is_not_reported_as_success(
         windows_clipboard.write_text("secret")
 
     assert not user32.data
+
+
+def test_waits_for_a_clipboard_that_another_program_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user32 = FakeUser32()
+    kernel32 = FakeKernel32(user32)
+    results = iter([False, False, True])
+    monkeypatch.setattr(user32, "OpenClipboard", lambda owner: next(results))
+    monkeypatch.setattr(windows_clipboard, "_apis", lambda: (user32, kernel32))
+    monkeypatch.setattr("eclip.clipboard.windows.time.sleep", lambda seconds: None)
+
+    windows_clipboard.write_text("secret")
+
+    assert user32.data[13] == "secret".encode("utf-16-le") + b"\0\0"
+
+
+def test_gives_up_on_a_clipboard_that_stays_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    user32 = FakeUser32()
+    monkeypatch.setattr(user32, "OpenClipboard", lambda owner: False)
+    monkeypatch.setattr(windows_clipboard, "_apis", lambda: (user32, FakeKernel32(user32)))
+    monkeypatch.setattr("eclip.clipboard.windows.time.sleep", lambda seconds: None)
+
+    with pytest.raises(ClipboardError, match="Another program"):
+        windows_clipboard.write_text("secret")
