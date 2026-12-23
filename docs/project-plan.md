@@ -129,9 +129,9 @@ Three weeks, one milestone each week. Each week ends with a working, tagged buil
 - [x] Linux clipboard through `wl-copy` / `xclip` with the KDE password hint on X11 (#17)
 - [x] Auto-clear after 30 seconds only when the clipboard value is unchanged (#18)
 - [x] Dockerfile for the relay and a Caddy example for TLS (#37)
-- [ ] PyInstaller binaries and `pipx` install (#20): `pipx` install is checked in CI; binaries wait for a test tag
+- [x] PyInstaller binaries and `pipx` install (#20): `pipx` install is checked in CI; the `v1.0.0-rc.1` tag built the binaries
 - [x] README, threat model, comparison with magic-wormhole, demo GIF (#22)
-- [ ] Go through the definition of done, then mark the repo complete
+- [x] Go through the definition of done, then mark the repo complete
 
 ---
 
@@ -203,15 +203,15 @@ ephemeral-clipboard/
 
 When all items are ticked, tag `v1.0.0` and mark the repo as complete.
 
-- [ ] `eclip send` and `eclip receive` work between Windows 11 and Arch Linux
-- [ ] A wrong code fails without a payload transfer, and the room closes after 3 failures
-- [ ] Malicious-relay tests pass
-- [ ] All 12 security requirements have passing tests
-- [ ] CI is green on Windows and Linux
-- [ ] `docs/PROTOCOL.md` and `docs/threat-model.md` are complete
-- [ ] README has: one-line pitch, demo GIF, install, quick start, comparison with magic-wormhole, threat model link
-- [ ] Binaries are on GitHub Releases; the relay Docker image builds
-- [ ] No open issue marked `bug`
+- [x] `eclip send` and `eclip receive` work between Windows 11 and Arch Linux
+- [x] A wrong code fails without a payload transfer, and the room closes after 3 failures
+- [x] Malicious-relay tests pass
+- [x] All 12 security requirements have passing tests
+- [x] CI is green on Windows and Linux
+- [x] `docs/PROTOCOL.md` and `docs/threat-model.md` are complete
+- [x] README has: one-line pitch, demo GIF, install, quick start, comparison with magic-wormhole, threat model link
+- [x] Binaries are on GitHub Releases; the relay Docker image builds
+- [x] No open issue marked `bug`
 
 ---
 
