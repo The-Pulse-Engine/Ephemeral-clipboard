@@ -22,7 +22,7 @@
 
 ---
 
-> **Status:** In development. The end-to-end flow, native clipboard support, and 30-second auto-clear are available. PyPI publication and release binaries are awaiting the 1.0.0 release. See the [changelog](CHANGELOG.md) and [`docs/project-plan.md`](docs/project-plan.md).
+> **Status:** Version 1.0.0. The end-to-end flow, native clipboard support, and 30-second auto-clear are available. Binaries for Windows and Linux are on [GitHub Releases](https://github.com/The-Pulse-Engine/Ephemeral-clipboard/releases). The package is not on PyPI yet. See the [changelog](CHANGELOG.md) and [`docs/project-plan.md`](docs/project-plan.md).
 
 ## Why
 
