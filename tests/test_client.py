@@ -6,7 +6,9 @@ from typing import Any, cast
 
 import pytest
 import pytest_asyncio
+import websockets
 from websockets.asyncio.client import ClientConnection
+from websockets.asyncio.server import ServerConnection
 
 from eclip import protocol
 from eclip.client import (
@@ -17,6 +19,7 @@ from eclip.client import (
     receive_clipboard,
     send_clipboard,
 )
+from eclip.clipboard import ClipboardError
 from eclip.crypto import encrypt
 from eclip.relay import Relay, listen
 
@@ -346,3 +349,47 @@ async def test_three_wrong_codes_in_total_close_the_room(
     with pytest.raises(ClientError, match="Wrong pairing code"):
         await asyncio.wait_for(sender, timeout=10)
     assert relay.rooms == {}
+
+
+@pytest.mark.asyncio
+async def test_receive_checks_the_clipboard_before_connecting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing() -> None:
+        raise ClipboardError("Install xclip.")
+
+    def unexpected_connect(*args: object, **kwargs: object) -> None:
+        pytest.fail("the relay hands over a secret only once, so check the clipboard first")
+
+    monkeypatch.setattr("eclip.client.clipboard.check_available", missing)
+    monkeypatch.setattr("eclip.client.websockets.connect", unexpected_connect)
+    with pytest.raises(ClientError, match="Install xclip"):
+        await receive_clipboard("1-guitar-orbit")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url", ["ws://[::1", "ws://localhost:abc", "ws://localhost:99999"])
+async def test_a_bad_relay_url_is_a_client_error(url: str) -> None:
+    with pytest.raises(ClientError, match="relay URL is not valid"):
+        await receive_clipboard("1-guitar-orbit", url)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "message"),
+    [
+        pytest.param('{"type": ' + "9" * 5000 + "}", "invalid response", id="huge-number"),
+        pytest.param(
+            '{"type": "error", "error": "\\u001b[2J"}', r"'\\x1b\[2J'", id="terminal-escape"
+        ),
+    ],
+)
+async def test_hostile_relay_replies_are_client_errors(reply: str, message: str) -> None:
+    async def handler(websocket: ServerConnection) -> None:
+        await websocket.recv()
+        await websocket.send(reply)
+
+    async with websockets.serve(handler, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        with pytest.raises(ClientError, match=message):
+            await receive_clipboard("1-guitar-orbit", f"ws://127.0.0.1:{port}")

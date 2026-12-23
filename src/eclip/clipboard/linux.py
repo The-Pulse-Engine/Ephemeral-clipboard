@@ -58,6 +58,10 @@ def _session_tool() -> str:
     raise ClipboardError("No Wayland or X11 display is available.")
 
 
+def check_available() -> None:
+    _command(_session_tool())
+
+
 def _is_kde_session() -> bool:
     desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
     return "kde" in desktops or "plasma" in desktops or bool(os.environ.get("KDE_SESSION_VERSION"))

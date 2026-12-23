@@ -128,7 +128,10 @@ def main(argv: Sequence[str] | None = None) -> None:
                 args.max_message,
                 trust_proxy=args.trust_proxy,
             )
-            asyncio.run(serve(args.host, args.port, relay))
+            try:
+                asyncio.run(serve(args.host, args.port, relay))
+            except OSError as error:
+                sys.exit(f"eclip: cannot listen on {args.host}:{args.port}: {error}")
     except ClientError as error:
         sys.exit(f"eclip: {error}")
     except KeyboardInterrupt:

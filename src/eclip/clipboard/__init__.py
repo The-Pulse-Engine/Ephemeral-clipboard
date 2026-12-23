@@ -7,6 +7,18 @@ class ClipboardError(Exception):
     """Raised when the native clipboard cannot be accessed safely."""
 
 
+def check_available() -> None:
+    """Raise ClipboardError if this session has no usable clipboard."""
+    if sys.platform == "win32":
+        return
+    if sys.platform.startswith("linux"):
+        from .linux import check_available as check_linux
+
+        check_linux()
+        return
+    raise ClipboardError("Clipboard access is supported only on Windows and Linux.")
+
+
 def read_text() -> str:
     if sys.platform == "win32":
         from .windows import read_text as read_windows
