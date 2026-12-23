@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep a received secret when the clipboard is busy or no clipboard tool is
+  installed, and print clear errors for bad relay URLs, relay replies, and busy ports
+  ([#79](https://github.com/The-Pulse-Engine/Ephemeral-clipboard/pull/79)).
 - Fix protocol documentation, clipboard/client behavior, CLI cancellation,
   sender timeout handling, and project layout
   ([#34](https://github.com/The-Pulse-Engine/Ephemeral-clipboard/pull/34),
